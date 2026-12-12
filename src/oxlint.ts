@@ -4,11 +4,11 @@
 import { antipattern, correctness, effectNative, maintainers, style } from "@effect/tsgo/oxlint-presets"
 import * as Arr from "effect/Array"
 import * as Record from "effect/Record"
-import { defineConfig } from "oxlint"
+import { defineConfig, type OxlintConfig } from "oxlint"
 
 const effect = [correctness, antipattern, effectNative, style, maintainers]
 
-export const preset = defineConfig({
+export const preset: OxlintConfig = defineConfig({
   // The presets turn on the effecttsgo plugin and type-aware linting.
   extends: effect,
   options: { typeAware: true, typeCheck: true, reportUnusedDisableDirectives: "error" },
