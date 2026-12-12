@@ -78,6 +78,8 @@
     }
   },
   "devDependencies": {
+    "@changesets/changelog-github": "1.0.1",
+    "@changesets/cli": "3.0.3",
     "@effect/tsgo": "0.76.2",
     "@types/node": "24.19.4",
     "dprint": "0.59.0",

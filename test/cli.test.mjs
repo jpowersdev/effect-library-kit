@@ -80,7 +80,8 @@ describe("elk pack-check", () => {
           name: "@jpowersdev/test-pkg",
           version: "0.1.0",
           type: "module",
-          files: ["dist", "src"],
+          bin: { "test-pkg": "./bin/cli.mjs" },
+          files: ["bin", "dist", "src"],
           exports: {
             ".": { types: "./dist/index.d.ts", default: "./dist/index.js" },
             "./*": { types: "./dist/*.d.ts", default: "./dist/*.js" },
@@ -88,6 +89,8 @@ describe("elk pack-check", () => {
           }
         })
       )
+      fs.mkdirSync(path.join(dir, "bin"), { recursive: true })
+      fs.writeFileSync(path.join(dir, "bin/cli.mjs"), "#!/usr/bin/env node\n")
       fs.writeFileSync(path.join(dir, "README.md"), "# test\n")
       fs.writeFileSync(path.join(dir, "LICENSE"), "MIT\n")
       fs.writeFileSync(path.join(dir, "src/index.ts"), "export const x = 1\n")

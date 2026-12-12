@@ -4,6 +4,7 @@ import * as path from "node:path"
 
 interface PackageJson {
   readonly name?: string
+  readonly bin?: string | Record<string, string>
   readonly exports?: Record<string, unknown>
 }
 
@@ -39,10 +40,23 @@ export async function checkPack(
   const files = new Set(packed.files.map((file) => file.path))
   const problems: Array<string> = []
 
+  const declaredBins = new Set<string>()
+  if (typeof pkg.bin === "string") declaredBins.add(pkg.bin.replace(/^\.\//, ""))
+  else if (pkg.bin !== undefined) {
+    for (const target of Object.values(pkg.bin)) declaredBins.add(target.replace(/^\.\//, ""))
+  }
+
   for (const file of files) {
-    if (!/^(src|dist)\//.test(file) && !["package.json", "README.md", "LICENSE"].includes(file)) {
+    if (
+      !/^(src|dist|bin)\//.test(file) &&
+      !declaredBins.has(file) &&
+      !["package.json", "README.md", "LICENSE"].includes(file)
+    ) {
       problems.push(`unexpected file in tarball: ${file}`)
     }
+  }
+  for (const binFile of declaredBins) {
+    if (!files.has(binFile)) problems.push(`bin target missing from tarball: ${binFile}`)
   }
   for (const required of ["package.json", "README.md", "LICENSE"]) {
     if (!files.has(required)) problems.push(`missing from tarball: ${required}`)
