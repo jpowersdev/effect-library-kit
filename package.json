@@ -61,6 +61,7 @@
     "prepack": "pnpm build"
   },
   "dependencies": {
+    "@effect/platform-node": "^4.2.1",
     "glob": "^14.0.8"
   },
   "peerDependencies": {

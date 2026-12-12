@@ -1,15 +1,24 @@
+import * as Arr from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Order from "effect/Order"
+import * as Path from "effect/Path"
+import * as Str from "effect/String"
 import { globSync } from "glob"
-import * as fs from "node:fs"
-import * as path from "node:path"
 import * as ts from "typescript"
 
-function resolveRelative(fromFile: string, specifier: string, fileSet: ReadonlySet<string>): string | undefined {
-  if (!specifier.startsWith(".")) return undefined
+const resolveRelative = (
+  path: Path.Path,
+  fromFile: string,
+  specifier: string,
+  fileSet: ReadonlySet<string>
+): string | undefined => {
+  if (!Str.startsWith(".")(specifier)) return undefined
   const base = path.resolve(path.dirname(fromFile), specifier)
   const candidates = [
     base,
-    base.replace(/\.(m|c)?js$/, ".$1ts"),
-    base.replace(/\.jsx$/, ".tsx"),
+    Str.replace(/\.(m|c)?js$/, ".$1ts")(base),
+    Str.replace(/\.jsx$/, ".tsx")(base),
     `${base}.ts`,
     `${base}.tsx`,
     `${base}.mts`,
@@ -22,8 +31,12 @@ function resolveRelative(fromFile: string, specifier: string, fileSet: ReadonlyS
   return undefined
 }
 
-function runtimeImports(filename: string, fileSet: ReadonlySet<string>): Array<string> {
-  const source = fs.readFileSync(filename, "utf8")
+const runtimeImports = (
+  path: Path.Path,
+  filename: string,
+  source: string,
+  fileSet: ReadonlySet<string>
+): Array<string> => {
   const sf = ts.createSourceFile(filename, source, ts.ScriptTarget.Latest, false)
   const deps: Array<string> = []
 
@@ -38,12 +51,12 @@ function runtimeImports(filename: string, fileSet: ReadonlySet<string>): Array<s
           clause.namedBindings !== undefined &&
           ts.isNamedImports(clause.namedBindings) &&
           clause.namedBindings.elements.length > 0 &&
-          clause.namedBindings.elements.every((el) => el.isTypeOnly)
+          Arr.every(clause.namedBindings.elements, (el) => el.isTypeOnly)
         ) {
           continue
         }
       }
-      const target = resolveRelative(filename, stmt.moduleSpecifier.text, fileSet)
+      const target = resolveRelative(path, filename, stmt.moduleSpecifier.text, fileSet)
       if (target !== undefined) deps.push(target)
     } else if (ts.isExportDeclaration(stmt)) {
       if (stmt.isTypeOnly || stmt.moduleSpecifier === undefined || !ts.isStringLiteral(stmt.moduleSpecifier)) continue
@@ -51,11 +64,11 @@ function runtimeImports(filename: string, fileSet: ReadonlySet<string>): Array<s
         stmt.exportClause !== undefined &&
         ts.isNamedExports(stmt.exportClause) &&
         stmt.exportClause.elements.length > 0 &&
-        stmt.exportClause.elements.every((el) => el.isTypeOnly)
+        Arr.every(stmt.exportClause.elements, (el) => el.isTypeOnly)
       ) {
         continue
       }
-      const target = resolveRelative(filename, stmt.moduleSpecifier.text, fileSet)
+      const target = resolveRelative(path, filename, stmt.moduleSpecifier.text, fileSet)
       if (target !== undefined) deps.push(target)
     }
   }
@@ -63,30 +76,36 @@ function runtimeImports(filename: string, fileSet: ReadonlySet<string>): Array<s
   return deps
 }
 
-function canonicalCycle(cycle: ReadonlyArray<string>): string {
+const canonicalCycle = (cycle: ReadonlyArray<string>): string => {
   let minIdx = 0
   for (let i = 1; i < cycle.length; i++) {
     if (cycle[i]! < cycle[minIdx]!) minIdx = i
   }
-  return [...cycle.slice(minIdx), ...cycle.slice(0, minIdx)].join("\0")
+  return Arr.join([...cycle.slice(minIdx), ...cycle.slice(0, minIdx)], "\0")
 }
 
-export function findCircularDependencies(
-  options: { readonly cwd?: string; readonly dir?: string } = {}
-): { readonly files: number; readonly cycles: ReadonlyArray<ReadonlyArray<string>> } {
-  const cwd = path.resolve(options.cwd ?? process.cwd())
-  const dir = options.dir ?? "src"
-  const files = globSync([`${dir}/**/*.{ts,tsx,mts}`], {
-    cwd,
-    absolute: true,
-    nodir: true,
-    ignore: ["**/*.d.ts"]
-  }).sort()
+export const findCircularDependencies = Effect.fnUntraced(function*(options: {
+  readonly cwd: string
+  readonly dir: string
+}) {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const cwd = path.resolve(options.cwd)
+  const files = Arr.sort(
+    globSync([`${options.dir}/**/*.{ts,tsx,mts}`], {
+      cwd,
+      absolute: true,
+      nodir: true,
+      ignore: ["**/*.d.ts"]
+    }),
+    Order.String
+  )
 
   const fileSet = new Set(files)
   const graph = new Map<string, Array<string>>()
   for (const file of files) {
-    graph.set(file, runtimeImports(file, fileSet))
+    const source = yield* fs.readFileString(file)
+    graph.set(file, runtimeImports(path, file, source, fileSet))
   }
 
   const visited = new Set<string>()
@@ -95,7 +114,7 @@ export function findCircularDependencies(
   const seenCycles = new Set<string>()
   const cycles: Array<Array<string>> = []
 
-  function dfs(node: string) {
+  const dfs = (node: string): void => {
     visited.add(node)
     onStack.add(node)
     stack.push(node)
@@ -105,7 +124,7 @@ export function findCircularDependencies(
         dfs(next)
       } else if (onStack.has(next)) {
         const start = stack.indexOf(next)
-        const cycle = stack.slice(start).map((file) => path.relative(cwd, file))
+        const cycle = Arr.map(stack.slice(start), (file) => path.relative(cwd, file))
         const key = canonicalCycle(cycle)
         if (!seenCycles.has(key)) {
           seenCycles.add(key)
@@ -123,4 +142,4 @@ export function findCircularDependencies(
   }
 
   return { files: files.length, cycles }
-}
+})

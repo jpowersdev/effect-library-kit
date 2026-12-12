@@ -1,56 +1,82 @@
-import { execFileSync } from "node:child_process"
-import * as fs from "node:fs"
-import * as path from "node:path"
+import * as Arr from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
+import * as Path from "effect/Path"
+import * as ChildProcess from "effect/process/ChildProcess"
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+import * as Record from "effect/Record"
+import * as Schema from "effect/Schema"
+import * as Str from "effect/String"
 
-interface PackageJson {
-  readonly name?: string
-  readonly bin?: string | Record<string, string>
-  readonly exports?: Record<string, unknown>
-}
+const PackageJsonSchema = Schema.Struct({
+  name: Schema.optional(Schema.String),
+  bin: Schema.optional(
+    Schema.Union([
+      Schema.String,
+      Schema.Record(Schema.String, Schema.String)
+    ])
+  ),
+  exports: Schema.optional(Schema.Record(Schema.String, Schema.Unknown))
+})
 
-interface PackOutput {
-  readonly files: ReadonlyArray<{ readonly path: string }>
-}
+const PackOutputSchema = Schema.Struct({
+  files: Schema.Array(Schema.Struct({ path: Schema.String }))
+})
 
-function collectExportTargets(value: unknown, out: Array<string>) {
+const PackageJson = Schema.fromJsonString(PackageJsonSchema)
+const PackOutput = Schema.fromJsonString(PackOutputSchema)
+const JsonString = Schema.fromJsonString(Schema.String)
+
+const collectExportTargets = (value: unknown, out: Array<string>): void => {
   if (typeof value === "string") {
     out.push(value)
   } else if (value !== null && typeof value === "object") {
-    for (const nested of Object.values(value)) {
+    for (const nested of Record.values(value as Record<string, unknown>)) {
       collectExportTargets(nested, out)
     }
   }
 }
 
-function globPatternToRegex(pattern: string): RegExp {
-  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".+")
+const globPatternToRegex = (pattern: string): RegExp => {
+  const escaped = Str.replace(/\*/g, ".+")(Str.replace(/[.+?^${}()|[\]\\]/g, "\\$&")(pattern))
   return new RegExp(`^${escaped}$`)
 }
 
-export async function checkPack(
-  options: { readonly cwd?: string; readonly checkImports?: boolean } = {}
-): Promise<{ readonly problems: ReadonlyArray<string>; readonly fileCount: number; readonly moduleCount: number }> {
-  const cwd = path.resolve(options.cwd ?? process.cwd())
-  const pkg = JSON.parse(fs.readFileSync(path.join(cwd, "package.json"), "utf8")) as PackageJson
-  const raw = execFileSync("pnpm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
-    cwd,
-    encoding: "utf8"
-  })
-  const packed = JSON.parse(raw) as PackOutput
-  const files = new Set(packed.files.map((file) => file.path))
+export const checkPack = Effect.fnUntraced(function*(options: {
+  readonly cwd: string
+  readonly checkImports: boolean
+}) {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
+  const cwd = path.resolve(options.cwd)
+
+  const pkgRaw = yield* fs.readFileString(path.join(cwd, "package.json"))
+  const pkg = yield* Schema.decodeEffect(PackageJson)(pkgRaw)
+
+  const raw = yield* spawner.string(
+    ChildProcess.make("pnpm", ["pack", "--dry-run", "--json", "--ignore-scripts"], { cwd })
+  )
+  const packed = yield* Schema.decodeEffect(PackOutput)(raw)
+  const fileList = Arr.map(packed.files, (file) => file.path)
+  const files = new Set(fileList)
   const problems: Array<string> = []
 
   const declaredBins = new Set<string>()
-  if (typeof pkg.bin === "string") declaredBins.add(pkg.bin.replace(/^\.\//, ""))
-  else if (pkg.bin !== undefined) {
-    for (const target of Object.values(pkg.bin)) declaredBins.add(target.replace(/^\.\//, ""))
+  if (typeof pkg.bin === "string") {
+    declaredBins.add(Str.replace(/^\.\//, "")(pkg.bin))
+  } else if (pkg.bin !== undefined) {
+    for (const target of Record.values(pkg.bin)) {
+      declaredBins.add(Str.replace(/^\.\//, "")(target))
+    }
   }
 
+  const requiredRootFiles = ["package.json", "README.md", "LICENSE"]
   for (const file of files) {
     if (
       !/^(src|dist|bin)\//.test(file) &&
       !declaredBins.has(file) &&
-      !["package.json", "README.md", "LICENSE"].includes(file)
+      !Arr.contains(requiredRootFiles, file)
     ) {
       problems.push(`unexpected file in tarball: ${file}`)
     }
@@ -58,48 +84,48 @@ export async function checkPack(
   for (const binFile of declaredBins) {
     if (!files.has(binFile)) problems.push(`bin target missing from tarball: ${binFile}`)
   }
-  for (const required of ["package.json", "README.md", "LICENSE"]) {
+  for (const required of requiredRootFiles) {
     if (!files.has(required)) problems.push(`missing from tarball: ${required}`)
   }
 
-  const sources = [...files].filter((file) =>
-    file.startsWith("src/") && file.endsWith(".ts") && !file.endsWith(".d.ts")
+  const sources = Arr.filter(
+    fileList,
+    (file) => Str.startsWith("src/")(file) && Str.endsWith(".ts")(file) && !Str.endsWith(".d.ts")(file)
   )
   if (sources.length === 0) problems.push("no src/ files in tarball")
   for (const source of sources) {
-    const base = source.replace(/^src\//, "dist/").replace(/\.ts$/, "")
+    const base = Str.replace(/\.ts$/, "")(Str.replace(/^src\//, "dist/")(source))
     for (const built of [`${base}.js`, `${base}.d.ts`]) {
       if (!files.has(built)) problems.push(`missing from tarball: ${built} (for ${source})`)
     }
   }
 
   const exportsMap = pkg.exports ?? {}
-  for (const [subpath, value] of Object.entries(exportsMap)) {
+  for (const [subpath, value] of Record.toEntries(exportsMap)) {
     if (value === null) continue
     const targets: Array<string> = []
     collectExportTargets(value, targets)
     for (const target of targets) {
-      const normalized = target.replace(/^\.\//, "")
-      if (normalized.includes("*")) {
+      const normalized = Str.replace(/^\.\//, "")(target)
+      if (Str.includes("*")(normalized)) {
         const re = globPatternToRegex(normalized)
-        const matched = [...files].some((file) => re.test(file))
+        const matched = Arr.some(fileList, (file) => re.test(file))
         if (!matched) problems.push(`exports["${subpath}"] -> ${target} matches no file in the tarball`)
       } else {
         if (!files.has(normalized)) {
           problems.push(`exports["${subpath}"] -> ${target} is not in the tarball`)
-        } else if (options.checkImports !== false && normalized.endsWith(".js") && pkg.name !== undefined) {
-          const specifier = subpath === "." ? pkg.name : `${pkg.name}/${subpath.replace(/^\.\//, "")}`
-          try {
-            execFileSync(
+        } else if (options.checkImports && Str.endsWith(".js")(normalized) && pkg.name !== undefined) {
+          const specifier = subpath === "." ? pkg.name : `${pkg.name}/${Str.replace(/^\.\//, "")(subpath)}`
+          const encodedSpecifier = yield* Schema.encodeEffect(JsonString)(specifier)
+          const exitCode = yield* spawner.exitCode(
+            ChildProcess.make(
               process.execPath,
-              ["--input-type=module", "-e", `await import(${JSON.stringify(specifier)})`],
-              { cwd, stdio: ["ignore", "pipe", "pipe"] }
+              ["--input-type=module", "-e", `await import(${encodedSpecifier})`],
+              { cwd, stdout: "ignore", stderr: "pipe" }
             )
-          } catch (cause) {
-            const detail = cause instanceof Error && "stderr" in cause
-              ? String((cause as { stderr?: unknown }).stderr).trim()
-              : String(cause)
-            problems.push(`import("${specifier}") failed: ${detail}`)
+          )
+          if (exitCode !== 0) {
+            problems.push(`import("${specifier}") failed (exit ${exitCode})`)
           }
         }
       }
@@ -107,4 +133,4 @@ export async function checkPack(
   }
 
   return { problems, fileCount: files.size, moduleCount: sources.length }
-}
+})

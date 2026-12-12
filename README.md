@@ -15,8 +15,12 @@ Shared tooling and agent conventions for Effect libraries:
   entry exists (and imports cleanly).
 - **Circular dependency check** (`elk circular [dir]`): checks `src/**/*.ts` for runtime circular imports using the
   TypeScript AST (ignores `import type` / `export type`).
-- **Agent skills & `AGENTS.md` sync** (`elk sync [--check]`): vendors `.agents/skills/jsdocs` and maintains a marked
-  conventions block in `AGENTS.md`.
+- **Bootstrap & scaffold** (`elk init [--all] [--force]`, `elk add <pieces...> [--force]`): interactively pick or add
+  managed pieces (`skills`, `agents`, `changesets`) and starter configs (`oxlint`, `dprint`, `tsconfig`, `jsdocs`,
+  `release-workflow`).
+- **Sync & drift check** (`elk sync [--check]`): syncs only the pieces listed in `package.json`'s
+  `"effect-library-kit".manage` (default: `["skills", "agents"]`), removes stale generated skill files, and exits
+  non-zero on drift with `--check`.
 
 ## Usage
 

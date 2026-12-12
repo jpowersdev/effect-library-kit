@@ -110,3 +110,73 @@ describe("elk pack-check", () => {
     }
   })
 })
+
+describe("elk init and add", () => {
+  it("adds individual scaffolded and managed pieces and tracks manage in package.json", () => {
+    const dir = makeTempDir()
+    try {
+      fs.writeFileSync(
+        path.join(dir, "package.json"),
+        JSON.stringify({
+          name: "@jpowersdev/demo-lib",
+          repository: { type: "git", url: "git+https://github.com/jpowersdev/demo-lib.git" }
+        })
+      )
+
+      const added = runCli(["add", "oxlint", "changesets"], dir)
+      assert.equal(added.status, 0, added.stderr)
+      assert.ok(fs.existsSync(path.join(dir, "oxlint.config.ts")), "scaffolds oxlint.config.ts")
+      assert.ok(fs.existsSync(path.join(dir, ".changeset/config.json")), "syncs .changeset/config.json")
+
+      const csConfig = JSON.parse(fs.readFileSync(path.join(dir, ".changeset/config.json"), "utf8"))
+      assert.deepEqual(csConfig.changelog, ["@changesets/changelog-github", { repo: "jpowersdev/demo-lib" }])
+
+      const pkg = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"))
+      assert.ok(pkg["effect-library-kit"].manage.includes("changesets"))
+
+      assert.equal(runCli(["sync", "--check"], dir).status, 0)
+
+      // Hand-editing .changeset/config.json is caught by sync --check
+      fs.writeFileSync(path.join(dir, ".changeset/config.json"), "{}\n")
+      const drifted = runCli(["sync", "--check"], dir)
+      assert.notEqual(drifted.status, 0)
+      assert.match(drifted.stderr, /\.changeset\/config\.json/)
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it("elk init --all scaffolds all starter configs and syncs all managed pieces", () => {
+    const dir = makeTempDir()
+    try {
+      fs.writeFileSync(
+        path.join(dir, "package.json"),
+        JSON.stringify({
+          name: "@jpowersdev/demo-lib",
+          repository: "https://github.com/jpowersdev/demo-lib"
+        })
+      )
+
+      const res = runCli(["init", "--all"], dir)
+      assert.equal(res.status, 0, res.stderr)
+      for (
+        const file of [
+          "oxlint.config.ts",
+          "dprint.json",
+          "tsconfig.json",
+          "tsconfig.build.json",
+          "jsdocs.config.json",
+          ".github/workflows/release.yml",
+          ".changeset/config.json",
+          ".agents/skills/jsdocs/SKILL.md",
+          "AGENTS.md"
+        ]
+      ) {
+        assert.ok(fs.existsSync(path.join(dir, file)), `expected ${file} to exist`)
+      }
+      assert.equal(runCli(["sync", "--check"], dir).status, 0)
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
