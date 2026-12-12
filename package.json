@@ -56,8 +56,8 @@
   "scripts": {
     "build": "rm -rf dist && tsrs -p tsconfig.build.json && chmod +x dist/jsdocs/bin.js",
     "check": "tsrs --noEmit",
-    "lint": "effect-tsgo oxlint && dprint check --excludes src/jsdocs",
-    "lint-fix": "effect-tsgo oxlint --fix && dprint fmt --excludes src/jsdocs",
+    "lint": "effect-tsgo oxlint && dprint check --excludes dist src/jsdocs",
+    "lint-fix": "effect-tsgo oxlint --fix && dprint fmt --excludes dist src/jsdocs",
     "test": "node --test test/*.test.mjs",
     "prepack": "pnpm build"
   },

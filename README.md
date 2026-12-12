@@ -33,6 +33,8 @@ export default defineConfig({
 {
   "$schema": "https://dprint.dev/schemas/v0.json",
   "extends": "./node_modules/@jpowersdev/effect-library-kit/dprint.json",
+  "incremental": true,
+  "includes": ["**/*.{ts,tsx,js,jsx,json,md}"],
   "excludes": [
     "**/dist",
     "**/build",

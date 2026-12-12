@@ -57,7 +57,7 @@ function listFiles(dir, prefix = "") {
 }
 
 function renderAgentsMd(existing, block) {
-  const wrapped = `${START_MARKER}\n${HEADER}\n\n${block.trim()}\n${END_MARKER}`
+  const wrapped = `${START_MARKER}\n${HEADER}\n\n${block.trim()}\n\n${END_MARKER}`
   if (existing === undefined) return `${wrapped}\n`
   const start = existing.indexOf(START_MARKER)
   const end = existing.indexOf(END_MARKER)
@@ -100,7 +100,8 @@ export function sync({ cwd = process.cwd(), check = false } = {}) {
   return { changed }
 }
 
-const isMain = process.argv[1] !== undefined && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))
+const isMain = process.argv[1] !== undefined &&
+  fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))
 if (isMain) {
   const args = process.argv.slice(2)
   const command = args[0]
@@ -113,7 +114,9 @@ if (isMain) {
   if (check) {
     if (changed.length > 0) {
       process.stderr.write(
-        `effect-library-kit: out of date or edited by hand:\n${changed.map((f) => `  - ${f}`).join("\n")}\nRun \`effect-library-kit sync\` to update.\n`
+        `effect-library-kit: out of date or edited by hand:\n${
+          changed.map((f) => `  - ${f}`).join("\n")
+        }\nRun \`effect-library-kit sync\` to update.\n`
       )
       process.exit(1)
     }
