@@ -180,3 +180,52 @@ describe("elk init and add", () => {
     }
   })
 })
+
+describe("elk new", () => {
+  it("creates a new Effect library repo with git, starter configs, and synced managed files", () => {
+    const dir = makeTempDir()
+    try {
+      const res = runCli(["new", "effect-sample"], dir)
+      assert.equal(res.status, 0, res.stderr)
+
+      const projectDir = path.join(dir, "effect-sample")
+      for (
+        const file of [
+          ".git",
+          "package.json",
+          "pnpm-workspace.yaml",
+          ".gitignore",
+          "LICENSE",
+          "README.md",
+          "CLAUDE.md",
+          "AGENTS.md",
+          "oxlint.config.ts",
+          "dprint.json",
+          "tsconfig.json",
+          "tsconfig.build.json",
+          "jsdocs.config.json",
+          "vitest.config.ts",
+          ".changeset/config.json",
+          ".github/workflows/release.yml",
+          ".agents/skills/jsdocs/SKILL.md",
+          "src/index.ts",
+          "test/index.test.ts"
+        ]
+      ) {
+        assert.ok(fs.existsSync(path.join(projectDir, file)), `expected ${file} to exist`)
+      }
+
+      const pkg = JSON.parse(fs.readFileSync(path.join(projectDir, "package.json"), "utf8"))
+      assert.equal(pkg.name, "@jpowersdev/effect-sample")
+      assert.deepEqual(pkg["effect-library-kit"].manage, ["skills", "agents", "changesets"])
+
+      const cs = JSON.parse(fs.readFileSync(path.join(projectDir, ".changeset/config.json"), "utf8"))
+      assert.deepEqual(cs.changelog, ["@changesets/changelog-github", { repo: "jpowersdev/effect-sample" }])
+
+      assert.equal(runCli(["sync", "--check"], projectDir).status, 0)
+      assert.equal(runCli(["circular"], projectDir).status, 0)
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})

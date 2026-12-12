@@ -12,6 +12,7 @@ import * as Path from "effect/Path"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { findCircularDependencies } from "./circular.ts"
+import { createProject } from "./new.ts"
 import { checkPack } from "./pack-check.ts"
 import { ALL_SCAFFOLD_PIECES, scaffold, type ScaffoldPiece } from "./scaffold.ts"
 import { ALL_MANAGED_PIECES, type ManagedPiece, resolveKitRoot, sync, updateManagedPieces } from "./sync.ts"
@@ -270,9 +271,39 @@ const circularCommand = Command.make(
     })
 ).pipe(Command.withDescription("Check source files for runtime circular imports"))
 
+const newCommand = Command.make(
+  "new",
+  {
+    name: Argument.String("name").pipe(
+      Argument.withDescription("Package or directory name (e.g. effect-foo or @scope/effect-foo)")
+    ),
+    scope: Flag.String("scope").pipe(
+      Flag.withDefault("@jpowersdev"),
+      Flag.withDescription("Default npm scope when name is unscoped")
+    ),
+    noGit: Flag.Boolean("no-git").pipe(
+      Flag.withDefault(false),
+      Flag.withDescription("Skip running git init")
+    )
+  },
+  ({ name, noGit, scope }) =>
+    Effect.gen(function*() {
+      const result = yield* createProject({
+        cwd: process.cwd(),
+        name,
+        scope,
+        git: !noGit
+      })
+      yield* Console.log(
+        `Created ${result.pkgName} in ${result.targetDir}\n\nNext steps:\n  cd ${result.repoName}\n  pnpm install\n  pnpm check && pnpm lint && pnpm test`
+      )
+    })
+).pipe(Command.withDescription("Create a new Effect library repo with elk configured"))
+
 const elk = Command.make("elk").pipe(
   Command.withDescription("Effect library kit CLI"),
   Command.withSubcommands([
+    newCommand,
     initCommand,
     addCommand,
     syncCommand,
