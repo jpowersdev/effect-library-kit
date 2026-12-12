@@ -107,6 +107,28 @@ if (isMain) {
   const command = args[0]
   if (command === "jsdocs") {
     await import("../dist/jsdocs/bin.js")
+  } else if (command === "circular") {
+    const { findCircularDependencies } = await import("../dist/circular.js")
+    const dir = args[1]
+    const result = findCircularDependencies(dir === undefined ? {} : { dir })
+    if (result.cycles.length > 0) {
+      process.stderr.write(
+        `elk circular: found ${result.cycles.length} circular dependenc${result.cycles.length === 1 ? "y" : "ies"}:\n${
+          result.cycles.map((cycle) => `  - ${[...cycle, cycle[0]].join(" -> ")}`).join("\n")
+        }\n`
+      )
+      process.exit(1)
+    }
+    process.stdout.write(`elk circular: ok (${result.files} files, 0 circular dependencies)\n`)
+  } else if (command === "pack-check") {
+    const { checkPack } = await import("../dist/pack-check.js")
+    const checkImports = !args.includes("--no-import")
+    const result = await checkPack({ checkImports })
+    if (result.problems.length > 0) {
+      process.stderr.write(`${result.problems.join("\n")}\n`)
+      process.exit(1)
+    }
+    process.stdout.write(`elk pack-check: ok (${result.fileCount} files, ${result.moduleCount} modules)\n`)
   } else if (command === "sync") {
     const check = args.includes("--check")
     const { changed } = sync({ cwd: process.cwd(), check })
@@ -125,7 +147,7 @@ if (isMain) {
       process.stdout.write("elk: up to date\n")
     }
   } else {
-    process.stderr.write("Usage: elk <sync|jsdocs> [--check]\n")
+    process.stderr.write("Usage: elk <sync|jsdocs|pack-check|circular> [--check] [--no-import]\n")
     process.exit(1)
   }
 }

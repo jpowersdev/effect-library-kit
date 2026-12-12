@@ -11,6 +11,16 @@ follows semver). Tag any API that exposes a third-party dependency's types or in
 `experimental` when the module is already `experimental`); runtime built-ins and inherent framework bindings are
 exempt.{{stabilityNote}}
 
+## Conventions
+
+- Write option types inline in signatures by default (mark fields `readonly` with `| undefined` when optional); extract
+  a named options type only when shared across several APIs.
+- Model expected failures as one tagged error with a `reason` union of tagged classes, and let `SchemaError` pass
+  through rather than wrapping it. Use defects for broken invariants.
+- Never encode the package or library name into persisted or wire formats.
+- Write focused tests (one case per intended behavior). Concurrency tests use deterministic Effect synchronization
+  (`Deferred`, `Queue`, `TestClock`), never sleeps or retries.
+
 ## Changesets
 
 Changes to the package come with a changeset (`pnpm changeset`). In `0.x`, anything that can break an existing caller (a

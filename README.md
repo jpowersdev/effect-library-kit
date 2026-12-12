@@ -10,6 +10,11 @@ Shared tooling and agent conventions for Effect libraries:
   `NodeNext`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `erasableSyntaxOnly`).
 - **JSDoc checker** (`elk jsdocs [--check]`): Effect's JSDoc checker (MIT, copyright Effectful Technologies Inc), with
   support for `dist/` package exports.
+- **Pack check** (`elk pack-check [--no-import]`): verifies `pnpm pack --dry-run` ships only `package.json`,
+  `README.md`, `LICENSE`, `src/`, and `dist/`, that every `src/*.ts` has built `.js`/`.d.ts`, and that every `exports`
+  entry exists (and imports cleanly).
+- **Circular dependency check** (`elk circular [dir]`): checks `src/**/*.ts` for runtime circular imports using the
+  TypeScript AST (ignores `import type` / `export type`).
 - **Agent skills & `AGENTS.md` sync** (`elk sync [--check]`): vendors `.agents/skills/jsdocs` and maintains a marked
   conventions block in `AGENTS.md`.
 
