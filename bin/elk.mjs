@@ -105,24 +105,27 @@ const isMain = process.argv[1] !== undefined &&
 if (isMain) {
   const args = process.argv.slice(2)
   const command = args[0]
-  if (command !== "sync") {
-    process.stderr.write(`Usage: effect-library-kit sync [--check]\n`)
-    process.exit(1)
-  }
-  const check = args.includes("--check")
-  const { changed } = sync({ cwd: process.cwd(), check })
-  if (check) {
-    if (changed.length > 0) {
-      process.stderr.write(
-        `effect-library-kit: out of date or edited by hand:\n${
-          changed.map((f) => `  - ${f}`).join("\n")
-        }\nRun \`effect-library-kit sync\` to update.\n`
-      )
-      process.exit(1)
+  if (command === "jsdocs") {
+    await import("../dist/jsdocs/bin.js")
+  } else if (command === "sync") {
+    const check = args.includes("--check")
+    const { changed } = sync({ cwd: process.cwd(), check })
+    if (check) {
+      if (changed.length > 0) {
+        process.stderr.write(
+          `elk: out of date or edited by hand:\n${
+            changed.map((f) => `  - ${f}`).join("\n")
+          }\nRun \`elk sync\` to update.\n`
+        )
+        process.exit(1)
+      }
+    } else if (changed.length > 0) {
+      process.stdout.write(`elk: updated ${changed.join(", ")}\n`)
+    } else {
+      process.stdout.write("elk: up to date\n")
     }
-  } else if (changed.length > 0) {
-    process.stdout.write(`effect-library-kit: updated ${changed.join(", ")}\n`)
   } else {
-    process.stdout.write("effect-library-kit: up to date\n")
+    process.stderr.write("Usage: elk <sync|jsdocs> [--check]\n")
+    process.exit(1)
   }
 }

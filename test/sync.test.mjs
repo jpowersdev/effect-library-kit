@@ -7,7 +7,7 @@ import { describe, it } from "node:test"
 import { fileURLToPath } from "node:url"
 
 const kitRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
-const cli = path.join(kitRoot, "bin", "effect-library-kit.mjs")
+const cli = path.join(kitRoot, "bin", "elk.mjs")
 const kitPkg = JSON.parse(fs.readFileSync(path.join(kitRoot, "package.json"), "utf8"))
 
 function runCli(args, cwd) {
@@ -102,7 +102,7 @@ describe("effect-library-kit sync", () => {
       const check = runCli(["sync", "--check"], dir)
       assert.notEqual(check.status, 0)
       assert.match(check.stderr, /categories\.md/)
-      assert.match(check.stderr, /effect-library-kit sync/)
+      assert.match(check.stderr, /elk sync/)
     } finally {
       fs.rmSync(dir, { recursive: true, force: true })
     }
@@ -121,7 +121,7 @@ describe("effect-library-kit sync", () => {
       const check = runCli(["sync", "--check"], dir)
       assert.notEqual(check.status, 0)
       assert.match(check.stderr, /AGENTS\.md/)
-      assert.match(check.stderr, /effect-library-kit sync/)
+      assert.match(check.stderr, /elk sync/)
     } finally {
       fs.rmSync(dir, { recursive: true, force: true })
     }

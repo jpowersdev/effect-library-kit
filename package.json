@@ -24,8 +24,7 @@
     "access": "public"
   },
   "bin": {
-    "effect-library-kit": "./bin/effect-library-kit.mjs",
-    "effect-jsdocs": "./dist/jsdocs/bin.js"
+    "elk": "./bin/elk.mjs"
   },
   "exports": {
     "./oxlint": {
@@ -54,7 +53,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "build": "rm -rf dist && tsrs -p tsconfig.build.json && chmod +x dist/jsdocs/bin.js",
+    "build": "rm -rf dist && tsrs -p tsconfig.build.json",
     "check": "tsrs --noEmit",
     "lint": "effect-tsgo oxlint && dprint check --excludes dist src/jsdocs",
     "lint-fix": "effect-tsgo oxlint --fix && dprint fmt --excludes dist src/jsdocs",

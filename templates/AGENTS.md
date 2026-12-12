@@ -25,6 +25,6 @@ removed export path, a narrowed signature, or input that is newly rejected) gets
 | JSDoc examples                 | `pnpm jsdocs --check`, `pnpm check`, `pnpm lint`, `pnpm test <src file>` |
 
 - `pnpm check` typechecks with `tsrs`.
-- `pnpm lint` runs `effect-tsgo oxlint`, `dprint check`, and `effect-library-kit sync --check`.
+- `pnpm lint` runs `effect-tsgo oxlint`, `dprint check`, and `elk sync --check`.
 - `pnpm jsdocs --check` checks public JSDoc and writes the API model.
 - `pnpm test` runs the test suite. Report any commands that could not be run.

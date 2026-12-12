@@ -3,7 +3,7 @@
 Effect's JSDoc checker, copied from
 [`packages/tools/jsdocs`](https://github.com/Effect-TS/effect/tree/main/packages/tools/jsdocs)
 in Effect-TS/effect at `fc8c54436e`. Effect doesn't publish it to npm, so
-`@jpowersdev/effect-library-kit` ships it as the `effect-jsdocs` binary. `pnpm jsdocs --check`
+`@jpowersdev/effect-library-kit` ships it via `elk jsdocs`. `pnpm jsdocs --check`
 checks every public export against the guidance in `.agents/skills/jsdocs` and writes the API
 model to `.data/jsdocs.json`.
 

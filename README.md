@@ -8,10 +8,10 @@ Shared tooling and agent conventions for Effect libraries:
 - **dprint config** (`@jpowersdev/effect-library-kit/dprint.json`): Effect's formatting config, ready to `extends`.
 - **tsconfig base** (`@jpowersdev/effect-library-kit/tsconfig.base.json`): strict TypeScript settings (`ES2023`,
   `NodeNext`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `erasableSyntaxOnly`).
-- **JSDoc checker** (`effect-jsdocs` bin): Effect's JSDoc checker (MIT, copyright Effectful Technologies Inc), with
+- **JSDoc checker** (`elk jsdocs [--check]`): Effect's JSDoc checker (MIT, copyright Effectful Technologies Inc), with
   support for `dist/` package exports.
-- **Agent skills & `AGENTS.md` sync** (`effect-library-kit sync [--check]`): vendors `.agents/skills/jsdocs` and
-  maintains a marked conventions block in `AGENTS.md`.
+- **Agent skills & `AGENTS.md` sync** (`elk sync [--check]`): vendors `.agents/skills/jsdocs` and maintains a marked
+  conventions block in `AGENTS.md`.
 
 ## Usage
 
@@ -65,9 +65,9 @@ export default defineConfig({
 {
   "scripts": {
     "check": "tsrs --noEmit",
-    "lint": "effect-tsgo oxlint && dprint check && effect-library-kit sync --check",
+    "lint": "effect-tsgo oxlint && dprint check && elk sync --check",
     "lint-fix": "effect-tsgo oxlint --fix && dprint fmt",
-    "jsdocs": "effect-jsdocs"
+    "jsdocs": "elk jsdocs"
   },
   "effect-library-kit": {
     "jsdocs": {
@@ -79,4 +79,4 @@ export default defineConfig({
 }
 ```
 
-Run `pnpm exec effect-library-kit sync` whenever updating the kit or its config. There is no postinstall hook.
+Run `pnpm exec elk sync` whenever updating the kit or its config. There is no postinstall hook.
