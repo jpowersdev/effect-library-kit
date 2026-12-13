@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url"
 
 const kitRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const cli = path.join(kitRoot, "bin", "elk.mjs")
+const kitPkg = JSON.parse(fs.readFileSync(path.join(kitRoot, "package.json"), "utf8"))
 
 function runCli(args, cwd) {
   const res = spawnSync(process.execPath, [cli, ...args], {
@@ -213,7 +214,7 @@ describe("elk init and add", () => {
 
       // 2. Adds @jpowersdev/effect-library-kit to devDependencies
       const pkg = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"))
-      assert.equal(pkg.devDependencies["@jpowersdev/effect-library-kit"], "0.1.0")
+      assert.equal(pkg.devDependencies["@jpowersdev/effect-library-kit"], kitPkg.version)
 
       // 3. Adds .data/ to .gitignore
       const gitignore = fs.readFileSync(path.join(dir, ".gitignore"), "utf8")
