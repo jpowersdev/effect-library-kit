@@ -48,4 +48,64 @@ export const preset: OxlintConfig = defineConfig({
   }]
 })
 
+/**
+ * Opt-in oxlint preset for `@effect/vitest` test suites: enables the `vitest`
+ * plugin, registers Effect test block helpers with `vitest/no-standalone-expect`,
+ * and relaxes runtime-boundary Effect rules inside `test/**`.
+ *
+ * Usage: `extends: [preset, vitestTestOverride]`
+ */
+export const vitestTestOverride: OxlintConfig = defineConfig({
+  plugins: ["vitest"],
+  overrides: [{
+    files: ["test/**"],
+    rules: {
+      "effecttsgo/async-function": "off",
+      "effecttsgo/crypto-random-uuid": "off",
+      "effecttsgo/crypto-random-uuid-in-effect": "off",
+      "effecttsgo/extends-native-error": "off",
+      "effecttsgo/global-console": "off",
+      "effecttsgo/global-console-in-effect": "off",
+      "effecttsgo/global-date": "off",
+      "effecttsgo/global-date-in-effect": "off",
+      "effecttsgo/global-fetch": "off",
+      "effecttsgo/global-fetch-in-effect": "off",
+      "effecttsgo/global-json": "off",
+      "effecttsgo/global-json-in-effect": "off",
+      "effecttsgo/global-random": "off",
+      "effecttsgo/global-random-in-effect": "off",
+      "effecttsgo/global-timers": "off",
+      "effecttsgo/global-timers-in-effect": "off",
+      "effecttsgo/instance-of-schema": "off",
+      "effecttsgo/new-promise": "off",
+      "effecttsgo/node-builtin-import": "off",
+      "effecttsgo/prefer-effect-array": "off",
+      "effecttsgo/prefer-effect-number": "off",
+      "effecttsgo/prefer-effect-record": "off",
+      "effecttsgo/prefer-effect-string": "off",
+      "effecttsgo/process-env": "off",
+      "effecttsgo/process-env-in-effect": "off",
+      "effecttsgo/promise-all-in-effect": "off",
+      "effecttsgo/promise-race-in-effect": "off",
+      "effecttsgo/schema-sync": "off",
+      "effecttsgo/strict-effect-provide": "off",
+      "vitest/no-standalone-expect": [
+        "error",
+        {
+          additionalTestBlockFunctions: [
+            "it.effect",
+            "it.live",
+            "it.scoped",
+            "it.scopedLive",
+            "it.layer",
+            "it.effect.skipIf",
+            "it.live.skipIf",
+            "layer"
+          ]
+        }
+      ]
+    }
+  }]
+})
+
 export default preset

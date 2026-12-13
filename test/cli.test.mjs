@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { execFileSync } from "node:child_process"
+import { spawnSync } from "node:child_process"
 import * as fs from "node:fs"
 import * as os from "node:os"
 import * as path from "node:path"
@@ -10,19 +10,15 @@ const kitRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const cli = path.join(kitRoot, "bin", "elk.mjs")
 
 function runCli(args, cwd) {
-  try {
-    const stdout = execFileSync(process.execPath, [cli, ...args], {
-      cwd,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"]
-    })
-    return { status: 0, stdout, stderr: "" }
-  } catch (error) {
-    return {
-      status: error.status ?? 1,
-      stdout: error.stdout ?? "",
-      stderr: error.stderr ?? ""
-    }
+  const res = spawnSync(process.execPath, [cli, ...args], {
+    cwd,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"]
+  })
+  return {
+    status: res.status ?? 1,
+    stdout: res.stdout ?? "",
+    stderr: res.stderr ?? ""
   }
 }
 
@@ -175,6 +171,55 @@ describe("elk init and add", () => {
         assert.ok(fs.existsSync(path.join(dir, file)), `expected ${file} to exist`)
       }
       assert.equal(runCli(["sync", "--check"], dir).status, 0)
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it("handles existing .oxlintrc.json, barrel-only exports in jsdocs, .data/ gitignore, devDep, and script warnings", () => {
+    const dir = makeTempDir()
+    try {
+      fs.writeFileSync(
+        path.join(dir, "package.json"),
+        JSON.stringify({
+          name: "@jpowersdev/barrel-lib",
+          exports: {
+            ".": "./dist/index.js",
+            "./claude": "./dist/claude/index.js",
+            "./codex": "./dist/codex/index.js"
+          },
+          scripts: {
+            typecheck: "tsc --noEmit",
+            lint: "effect-tsgo oxlint"
+          }
+        })
+      )
+      fs.writeFileSync(path.join(dir, ".oxlintrc.json"), "{}\n")
+      fs.writeFileSync(path.join(dir, ".gitignore"), "node_modules/\ndist/\n")
+
+      const res = runCli(["init", "--all"], dir)
+      assert.equal(res.status, 0, res.stderr)
+
+      // 1. Skips oxlint.config.ts when .oxlintrc.json exists
+      assert.equal(fs.existsSync(path.join(dir, "oxlint.config.ts")), false)
+      assert.match(res.stderr, /\.oxlintrc\.json/)
+
+      // 2. Adds @jpowersdev/effect-library-kit to devDependencies
+      const pkg = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"))
+      assert.equal(pkg.devDependencies["@jpowersdev/effect-library-kit"], "0.1.0")
+
+      // 3. Adds .data/ to .gitignore
+      const gitignore = fs.readFileSync(path.join(dir, ".gitignore"), "utf8")
+      assert.match(gitignore, /^\.data\/$/m)
+
+      // 5. Warns about script mismatches (typecheck vs check, lint missing elk sync --check, missing jsdocs)
+      assert.match(res.stderr, /"typecheck"/)
+      assert.match(res.stderr, /elk sync --check/)
+      assert.match(res.stderr, /no "jsdocs" script/)
+
+      // 6. Derives jsdocs.config.json include from barrel-only exports
+      const jsdocs = JSON.parse(fs.readFileSync(path.join(dir, "jsdocs.config.json"), "utf8"))
+      assert.deepEqual(jsdocs.include, ["src/index.ts", "src/claude/index.ts", "src/codex/index.ts"])
     } finally {
       fs.rmSync(dir, { recursive: true, force: true })
     }

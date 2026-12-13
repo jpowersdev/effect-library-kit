@@ -198,6 +198,87 @@ export const updateManagedPieces = Effect.fnUntraced(function*(
   return merged
 })
 
+/** @stability unstable */
+export const ensureKitDevDependency = Effect.fnUntraced(function*(cwd: string) {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const pkgPath = path.join(cwd, "package.json")
+  if (!(yield* fs.exists(pkgPath))) return { added: false, version: undefined }
+
+  const kitRoot = yield* resolveKitRoot()
+  const kitPkgRaw = yield* fs.readFileString(path.join(kitRoot, "package.json"))
+  const kitPkg = yield* Schema.decodeEffect(KitPackageJson)(kitPkgRaw)
+
+  const raw = yield* fs.readFileString(pkgPath)
+  const parsed = yield* Schema.decodeEffect(UnknownJson)(raw)
+  if (typeof parsed !== "object" || parsed === null) return { added: false, version: undefined }
+  const obj: Record<string, unknown> = { ...(parsed as Record<string, unknown>) }
+
+  const deps = typeof obj["dependencies"] === "object" && obj["dependencies"] !== null
+    ? (obj["dependencies"] as Record<string, unknown>)
+    : undefined
+  const devDeps = typeof obj["devDependencies"] === "object" && obj["devDependencies"] !== null
+    ? { ...(obj["devDependencies"] as Record<string, unknown>) }
+    : {}
+
+  if (deps?.[kitPkg.name] !== undefined || devDeps[kitPkg.name] !== undefined) {
+    return { added: false, version: kitPkg.version }
+  }
+
+  devDeps[kitPkg.name] = kitPkg.version
+  const sortedDevDeps = Record.fromEntries(
+    Arr.sort(
+      Record.toEntries(devDeps),
+      Order.mapInput(Order.String, (entry: readonly [string, unknown]) => entry[0])
+    )
+  )
+  obj["devDependencies"] = sortedDevDeps
+  const formatted = yield* Schema.encodeEffect(PrettyJson)(obj)
+  yield* fs.writeFileString(pkgPath, `${formatted}\n`)
+  return { added: true, version: kitPkg.version }
+})
+
+/** @stability unstable */
+export const checkPackageScripts = Effect.fnUntraced(function*(cwd: string) {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const pkgPath = path.join(cwd, "package.json")
+  const warnings: Array<string> = []
+  if (!(yield* fs.exists(pkgPath))) return warnings
+
+  const raw = yield* fs.readFileString(pkgPath)
+  const parsed = yield* Schema.decodeEffect(UnknownJson)(raw)
+  if (typeof parsed !== "object" || parsed === null) return warnings
+  const obj = parsed as Record<string, unknown>
+  const scripts = typeof obj["scripts"] === "object" && obj["scripts"] !== null
+    ? (obj["scripts"] as Record<string, unknown>)
+    : {}
+
+  if (typeof scripts["check"] !== "string") {
+    if (typeof scripts["typecheck"] === "string") {
+      warnings.push(
+        `package.json has "typecheck" but no "check" script (AGENTS.md references \`pnpm check\`).`
+      )
+    } else {
+      warnings.push(`package.json is missing a "check" script (recommended: "tsrs --noEmit").`)
+    }
+  }
+
+  if (typeof scripts["lint"] !== "string") {
+    warnings.push(
+      `package.json is missing a "lint" script (recommended: "effect-tsgo oxlint && dprint check && elk sync --check").`
+    )
+  } else if (!Str.includes("elk sync --check")(scripts["lint"])) {
+    warnings.push(`package.json "lint" script does not run \`elk sync --check\`.`)
+  }
+
+  if ((yield* fs.exists(path.join(cwd, "jsdocs.config.json"))) && typeof scripts["jsdocs"] !== "string") {
+    warnings.push(`jsdocs.config.json exists, but package.json has no "jsdocs" script (recommended: "elk jsdocs").`)
+  }
+
+  return warnings
+})
+
 export const sync = Effect.fnUntraced(function*(options: {
   readonly cwd: string
   readonly check: boolean

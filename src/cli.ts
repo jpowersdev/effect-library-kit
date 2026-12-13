@@ -15,7 +15,15 @@ import { findCircularDependencies } from "./circular.ts"
 import { createProject } from "./new.ts"
 import { checkPack } from "./pack-check.ts"
 import { ALL_SCAFFOLD_PIECES, scaffold, type ScaffoldPiece } from "./scaffold.ts"
-import { ALL_MANAGED_PIECES, type ManagedPiece, resolveKitRoot, sync, updateManagedPieces } from "./sync.ts"
+import {
+  ALL_MANAGED_PIECES,
+  checkPackageScripts,
+  ensureKitDevDependency,
+  type ManagedPiece,
+  resolveKitRoot,
+  sync,
+  updateManagedPieces
+} from "./sync.ts"
 
 const ALL_PIECES = [...ALL_MANAGED_PIECES, ...ALL_SCAFFOLD_PIECES] as const
 type Piece = ManagedPiece | ScaffoldPiece
@@ -79,6 +87,9 @@ const addCommand = Command.make(
         if (res.skipped.length > 0) {
           yield* Console.log(`elk add: skipped existing ${Arr.join(res.skipped, ", ")} (use --force to overwrite)`)
         }
+        for (const warning of res.warnings) {
+          yield* Console.warn(`warning: ${warning}`)
+        }
       }
 
       if (managedToAdd.length > 0) {
@@ -87,6 +98,13 @@ const addCommand = Command.make(
         if (synced.changed.length > 0) {
           yield* Console.log(`elk sync: updated ${Arr.join(synced.changed, ", ")}`)
         }
+      }
+
+      const dep = yield* ensureKitDevDependency(cwd)
+      if (dep.added) {
+        yield* Console.log(
+          `elk add: added @jpowersdev/effect-library-kit@${dep.version} to devDependencies (run \`pnpm install\`)`
+        )
       }
     })
 ).pipe(Command.withDescription("Add managed or scaffolded pieces to the current library"))
@@ -177,6 +195,9 @@ const initCommand = Command.make(
         if (res.skipped.length > 0) {
           yield* Console.log(`elk init: skipped existing ${Arr.join(res.skipped, ", ")} (use --force to overwrite)`)
         }
+        for (const warning of res.warnings) {
+          yield* Console.warn(`warning: ${warning}`)
+        }
       }
 
       if (managedChoices.length > 0) {
@@ -185,6 +206,18 @@ const initCommand = Command.make(
         if (synced.changed.length > 0) {
           yield* Console.log(`elk sync: updated ${Arr.join(synced.changed, ", ")}`)
         }
+      }
+
+      const dep = yield* ensureKitDevDependency(cwd)
+      if (dep.added) {
+        yield* Console.log(
+          `elk init: added @jpowersdev/effect-library-kit@${dep.version} to devDependencies (run \`pnpm install\`)`
+        )
+      }
+
+      const scriptWarnings = yield* checkPackageScripts(cwd)
+      for (const warning of scriptWarnings) {
+        yield* Console.warn(`warning: ${warning}`)
       }
 
       yield* Console.log(

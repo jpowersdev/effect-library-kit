@@ -1,7 +1,10 @@
+import * as Arr from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Path from "effect/Path"
+import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
+import * as Str from "effect/String"
 import { resolveKitRoot } from "./sync.ts"
 
 export const ScaffoldPiece = Schema.Literals(["oxlint", "dprint", "tsconfig", "jsdocs", "release-workflow"])
@@ -14,6 +17,12 @@ export const ALL_SCAFFOLD_PIECES: ReadonlyArray<ScaffoldPiece> = [
   "jsdocs",
   "release-workflow"
 ]
+
+const PackageExportsSchema = Schema.Struct({
+  exports: Schema.optional(Schema.Record(Schema.String, Schema.Unknown))
+})
+const PackageExportsJson = Schema.fromJsonString(PackageExportsSchema)
+const PrettyJson = Schema.fromJsonString(Schema.Unknown, { space: 2 })
 
 const OXLINT_TEMPLATE = `import preset from "@jpowersdev/effect-library-kit/oxlint"
 import { defineConfig } from "oxlint"
@@ -65,14 +74,72 @@ const TSCONFIG_BUILD_TEMPLATE = `{
 }
 `
 
-const JSDOCS_TEMPLATE = `{
-  "tsconfig": "tsconfig.json",
-  "include": ["src/*.ts", "src/**/*.ts"],
-  "exclude": ["src/internal/**"],
-  "output": ".data/jsdocs.json"
+const collectExportStrings = (value: unknown, out: Array<string>): void => {
+  if (typeof value === "string") {
+    out.push(value)
+  } else if (value !== null && typeof value === "object") {
+    for (const nested of Record.values(value as Record<string, unknown>)) {
+      collectExportStrings(nested, out)
+    }
+  }
 }
-`
 
+const deriveJsdocsInclude = Effect.fnUntraced(function*(cwd: string) {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const pkgPath = path.join(cwd, "package.json")
+  const fallback = ["src/*.ts", "src/**/*.ts"]
+  if (!(yield* fs.exists(pkgPath))) return fallback
+
+  const raw = yield* fs.readFileString(pkgPath)
+  const pkg = yield* Schema.decodeEffect(PackageExportsJson)(raw)
+  const exportsMap = pkg.exports
+  if (exportsMap === undefined) return fallback
+
+  const entries = Record.toEntries(exportsMap)
+  const hasWildcard = Arr.some(entries, ([subpath, value]) => value !== null && Str.includes("*")(subpath))
+  if (hasWildcard) return fallback
+
+  const derived: Array<string> = []
+  for (const [, value] of entries) {
+    if (value === null) continue
+    const targets: Array<string> = []
+    collectExportStrings(value, targets)
+    for (const target of targets) {
+      const normalized = Str.replace(/^\.\//, "")(target)
+      if (Str.startsWith("dist/")(normalized) && Str.endsWith(".js")(normalized)) {
+        derived.push(Str.replace(/\.js$/, ".ts")(Str.replace(/^dist\//, "src/")(normalized)))
+      } else if (
+        Str.startsWith("src/")(normalized) && Str.endsWith(".ts")(normalized) && !Str.endsWith(".d.ts")(normalized)
+      ) {
+        derived.push(normalized)
+      }
+    }
+  }
+
+  const unique = Arr.dedupe(derived)
+  return unique.length > 0 ? unique : fallback
+})
+
+const ensureDataIgnored = Effect.fnUntraced(function*(cwd: string) {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const gitignorePath = path.join(cwd, ".gitignore")
+  if (!(yield* fs.exists(gitignorePath))) {
+    yield* fs.writeFileString(gitignorePath, ".data/\n")
+    return true
+  }
+  const content = yield* fs.readFileString(gitignorePath)
+  const lines = Arr.map(Str.split("\n")(content), (line) => Str.trim(line))
+  if (Arr.contains(lines, ".data/") || Arr.contains(lines, ".data")) {
+    return false
+  }
+  const suffix = content === "" || Str.endsWith("\n")(content) ? ".data/\n" : "\n.data/\n"
+  yield* fs.writeFileString(gitignorePath, `${content}${suffix}`)
+  return true
+})
+
+/** @stability unstable */
 export const scaffold = Effect.fnUntraced(function*(options: {
   readonly cwd: string
   readonly pieces: ReadonlyArray<ScaffoldPiece>
@@ -83,11 +150,27 @@ export const scaffold = Effect.fnUntraced(function*(options: {
   const kitRoot = yield* resolveKitRoot()
 
   const files: Array<readonly [string, string]> = []
+  const warnings: Array<string> = []
+  const skipped: Array<string> = []
+  const written: Array<string> = []
+
   for (const piece of options.pieces) {
     switch (piece) {
-      case "oxlint":
-        files.push(["oxlint.config.ts", OXLINT_TEMPLATE])
+      case "oxlint": {
+        const hasLegacyRc = yield* fs.exists(path.join(options.cwd, ".oxlintrc.json"))
+        if (hasLegacyRc && !options.force) {
+          skipped.push("oxlint.config.ts")
+          warnings.push(
+            "Found existing .oxlintrc.json — skipped oxlint.config.ts to avoid duplicate config errors. Migrate or remove .oxlintrc.json, or re-run with --force."
+          )
+        } else {
+          if (hasLegacyRc) {
+            warnings.push("Existing .oxlintrc.json detected — remove it so oxlint does not fail on both config files.")
+          }
+          files.push(["oxlint.config.ts", OXLINT_TEMPLATE])
+        }
         break
+      }
       case "dprint":
         files.push(["dprint.json", DPRINT_TEMPLATE])
         break
@@ -95,9 +178,21 @@ export const scaffold = Effect.fnUntraced(function*(options: {
         files.push(["tsconfig.json", TSCONFIG_TEMPLATE])
         files.push(["tsconfig.build.json", TSCONFIG_BUILD_TEMPLATE])
         break
-      case "jsdocs":
-        files.push(["jsdocs.config.json", JSDOCS_TEMPLATE])
+      case "jsdocs": {
+        const include = yield* deriveJsdocsInclude(options.cwd)
+        const config = {
+          tsconfig: "tsconfig.json",
+          include,
+          exclude: ["src/internal/**"],
+          output: ".data/jsdocs.json"
+        }
+        const encoded = yield* Schema.encodeEffect(PrettyJson)(config)
+        files.push(["jsdocs.config.json", `${encoded}\n`])
+        if (yield* ensureDataIgnored(options.cwd)) {
+          written.push(".gitignore")
+        }
         break
+      }
       case "release-workflow": {
         const workflow = yield* fs.readFileString(path.join(kitRoot, "templates", "release.yml"))
         files.push([path.join(".github", "workflows", "release.yml"), workflow])
@@ -106,8 +201,6 @@ export const scaffold = Effect.fnUntraced(function*(options: {
     }
   }
 
-  const written: Array<string> = []
-  const skipped: Array<string> = []
   for (const [rel, content] of files) {
     const abs = path.join(options.cwd, rel)
     const exists = yield* fs.exists(abs)
@@ -120,5 +213,5 @@ export const scaffold = Effect.fnUntraced(function*(options: {
     written.push(rel)
   }
 
-  return { written, skipped }
+  return { written, skipped, warnings }
 })

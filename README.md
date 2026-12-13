@@ -39,11 +39,11 @@
 ### `oxlint.config.ts`
 
 ```ts
-import preset from "@jpowersdev/effect-library-kit/oxlint"
+import preset, { vitestTestOverride } from "@jpowersdev/effect-library-kit/oxlint"
 import { defineConfig } from "oxlint"
 
 export default defineConfig({
-  extends: [preset],
+  extends: [preset, vitestTestOverride], // `vitestTestOverride` is opt-in for `@effect/vitest` suites
   ignorePatterns: ["dist"]
 })
 ```
