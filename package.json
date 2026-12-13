@@ -1,6 +1,6 @@
 {
   "name": "@jpowersdev/effect-library-kit",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "type": "module",
   "description": "Shared tooling, oxlint preset, dprint config, JSDoc checker, and agent conventions for Effect libraries",
   "license": "MIT",
