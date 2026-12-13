@@ -11,6 +11,7 @@ import * as Option from "effect/Option"
 import * as Path from "effect/Path"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+import kitPkg from "../package.json" with { type: "json" }
 import { findCircularDependencies } from "./circular.ts"
 import { createProject } from "./new.ts"
 import { checkPack } from "./pack-check.ts"
@@ -346,7 +347,7 @@ const elk = Command.make("elk").pipe(
   ])
 )
 
-Command.run(elk, { version: "0.1.0" }).pipe(
+Command.run(elk, { version: kitPkg.version }).pipe(
   Effect.provide(NodeServices.layer),
   NodeRuntime.runMain({ disableErrorReporting: true })
 )
