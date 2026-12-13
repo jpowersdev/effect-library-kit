@@ -1,7 +1,9 @@
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import * as Arr from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Argument from "effect/cli/Argument"
+import * as CliError from "effect/cli/CliError"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import * as Prompt from "effect/cli/Prompt"
@@ -11,6 +13,7 @@ import * as Option from "effect/Option"
 import * as Path from "effect/Path"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
+import * as Schema from "effect/Schema"
 import kitPkg from "../package.json" with { type: "json" }
 import { findCircularDependencies } from "./circular.ts"
 import { createProject } from "./new.ts"
@@ -25,6 +28,10 @@ import {
   sync,
   updateManagedPieces
 } from "./sync.ts"
+
+class CliSilentFailure
+  extends Schema.TaggedError<CliSilentFailure, { readonly brand: unique symbol }>()("CliSilentFailure", {})
+{}
 
 const ALL_PIECES = [...ALL_MANAGED_PIECES, ...ALL_SCAFFOLD_PIECES] as const
 type Piece = ManagedPiece | ScaffoldPiece
@@ -52,7 +59,7 @@ const syncCommand = Command.make(
               Arr.join(Arr.map(result.changed, (f) => `  - ${f}`), "\n")
             }\nRun \`elk sync\` to update.`
           )
-          return yield* Effect.fail("elk sync --check failed")
+          return yield* CliSilentFailure.make()
         }
       } else if (result.changed.length > 0) {
         yield* Console.log(`elk: updated ${Arr.join(result.changed, ", ")}`)
@@ -254,7 +261,7 @@ const jsdocsCommand = Command.make(
         })
       )
       if (exitCode !== 0) {
-        return yield* Effect.fail(`elk jsdocs exited with code ${exitCode}`)
+        return yield* CliSilentFailure.make()
       }
     })
 ).pipe(Command.withDescription("Extract and validate public API JSDoc"))
@@ -272,7 +279,7 @@ const packCheckCommand = Command.make(
       const result = yield* checkPack({ cwd: process.cwd(), checkImports: !noImport })
       if (result.problems.length > 0) {
         yield* Console.error(Arr.join(result.problems, "\n"))
-        return yield* Effect.fail("elk pack-check failed")
+        return yield* CliSilentFailure.make()
       }
       yield* Console.log(`elk pack-check: ok (${result.fileCount} files, ${result.moduleCount} modules)`)
     })
@@ -299,7 +306,7 @@ const circularCommand = Command.make(
             result.cycles.length === 1 ? "y" : "ies"
           }:\n${Arr.join(lines, "\n")}`
         )
-        return yield* Effect.fail("elk circular found circular dependencies")
+        return yield* CliSilentFailure.make()
       }
       yield* Console.log(`elk circular: ok (${result.files} files, 0 circular dependencies)`)
     })
@@ -348,6 +355,17 @@ const elk = Command.make("elk").pipe(
 )
 
 Command.run(elk, { version: kitPkg.version }).pipe(
+  Effect.tapCause((cause) => {
+    const failure = Cause.findErrorOption(cause)
+    if (
+      Option.isSome(failure) &&
+      (Schema.is(CliSilentFailure)(failure.value) || CliError.isCliError(failure.value))
+    ) {
+      return Effect.void
+    }
+    const pretty = Cause.pretty(cause)
+    return Console.error(pretty)
+  }),
   Effect.provide(NodeServices.layer),
   NodeRuntime.runMain({ disableErrorReporting: true })
 )

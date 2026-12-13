@@ -116,7 +116,7 @@ export const createProject = Effect.fnUntraced(function*(options: {
       effect: "4.2.1",
       oxlint: "1.97.0",
       tsrs: "7.1.0-rc.2",
-      typescript: "^5.9.3",
+      typescript: "^7.0.2",
       vitest: "^5.1.2"
     }
   }
