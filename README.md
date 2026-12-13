@@ -1,6 +1,16 @@
-# @jpowersdev/effect-library-kit
+<p align="center"><img src="assets/icon.svg" width="72" height="72" alt="elk"></p>
 
-Shared tooling and agent conventions for Effect libraries:
+<h1 align="center">effect-library-kit</h1>
+
+<p align="center">
+  Shared tooling, configs, JSDoc checker, and agent conventions for Effect libraries (<code>elk</code>).
+</p>
+
+<p align="center">
+  <a href="https://www.npmjs.com/package/@jpowersdev/effect-library-kit"><img src="https://img.shields.io/npm/v/@jpowersdev/effect-library-kit?color=000000" alt="npm"></a>
+  <a href="https://github.com/jpowersdev/effect-library-kit/actions/workflows/ci.yml"><img src="https://github.com/jpowersdev/effect-library-kit/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/jpowersdev/effect-library-kit?color=000000" alt="MIT license"></a>
+</p>
 
 - **oxlint preset** (`@jpowersdev/effect-library-kit/oxlint`): extends `@effect/tsgo`'s presets (`correctness`,
   `antipattern`, `effectNative`, `style`, `maintainers`) with every Effect rule set to `error` and Effect's repository

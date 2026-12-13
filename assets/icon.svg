@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#000"/>
+  <!-- Antlers -->
+  <g fill="none" stroke="#d4d4d4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Left antler -->
+    <path d="M26 28 C21 25, 15 20, 12 12"/>
+    <path d="M18 22 L21 14"/>
+    <path d="M14.5 17 L19 10.5"/>
+    <path d="M22 25.5 L16 25"/>
+    <!-- Right antler -->
+    <path d="M38 28 C43 25, 49 20, 52 12"/>
+    <path d="M46 22 L43 14"/>
+    <path d="M49.5 17 L45 10.5"/>
+    <path d="M42 25.5 L48 25"/>
+  </g>
+  <!-- Ears -->
+  <path d="M23 31 C17 29, 14 32, 16 35 C18 37, 22 36, 24 34 Z" fill="#8c8c8c"/>
+  <path d="M41 31 C47 29, 50 32, 48 35 C46 37, 42 36, 40 34 Z" fill="#8c8c8c"/>
+  <!-- Head -->
+  <path d="M23 30 C23 26.5, 27 25, 32 25 C37 25, 41 26.5, 41 30 L39.5 41 C39 46.5, 36.2 51, 32 51 C27.8 51, 25 46.5, 24.5 41 Z" fill="#fff"/>
+  <!-- Snout highlight -->
+  <path d="M25.5 41.5 C26.2 46.5, 28.6 50.5, 32 50.5 C35.4 50.5, 37.8 46.5, 38.5 41.5 C36.5 40.2, 27.5 40.2, 25.5 41.5 Z" fill="#d4d4d4"/>
+  <!-- Eyes -->
+  <circle cx="27.5" cy="35.5" r="1.8" fill="#000"/>
+  <circle cx="36.5" cy="35.5" r="1.8" fill="#000"/>
+  <!-- Nose -->
+  <path d="M29.4 45.2 C29.4 44.1, 34.6 44.1, 34.6 45.2 C34.6 46.7, 33.1 47.8, 32 47.8 C30.9 47.8, 29.4 46.7, 29.4 45.2 Z" fill="#000"/>
+</svg>
