@@ -37,6 +37,11 @@ export const preset: OxlintConfig = defineConfig({
     excludeFiles: ["src/internal/**", "src/index.ts", "src/**/index.ts"],
     rules: { "effecttsgo/api-stability-leak": "error" }
   }, {
+    // Effect convention: internal modules use lowerCamelCase filenames.
+    files: ["src/internal/**"],
+    plugins: ["unicorn"],
+    rules: { "unicorn/filename-case": ["error", { case: "camelCase" }] }
+  }, {
     // Plain Node build scripts, outside Effect (Effect's own repository lets
     // its scripts log to the console too).
     files: ["scripts/**"],
