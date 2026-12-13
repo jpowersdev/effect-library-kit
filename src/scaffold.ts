@@ -1,13 +1,21 @@
 import * as Arr from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Option from "effect/Option"
 import * as Path from "effect/Path"
 import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as Str from "effect/String"
 import { resolveKitRoot } from "./sync.ts"
 
-export const ScaffoldPiece = Schema.Literals(["oxlint", "dprint", "tsconfig", "jsdocs", "release-workflow"])
+export const ScaffoldPiece = Schema.Literals([
+  "oxlint",
+  "dprint",
+  "tsconfig",
+  "jsdocs",
+  "changesets",
+  "release-workflow"
+])
 export type ScaffoldPiece = typeof ScaffoldPiece.Type
 
 export const ALL_SCAFFOLD_PIECES: ReadonlyArray<ScaffoldPiece> = [
@@ -15,13 +23,25 @@ export const ALL_SCAFFOLD_PIECES: ReadonlyArray<ScaffoldPiece> = [
   "dprint",
   "tsconfig",
   "jsdocs",
+  "changesets",
   "release-workflow"
 ]
 
-const PackageExportsSchema = Schema.Struct({
-  exports: Schema.optional(Schema.Record(Schema.String, Schema.Unknown))
+const PackageMetadataSchema = Schema.Struct({
+  exports: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
+  repository: Schema.optional(
+    Schema.Union([
+      Schema.String,
+      Schema.Struct({ url: Schema.optional(Schema.String) })
+    ])
+  ),
+  "effect-library-kit": Schema.optional(
+    Schema.Struct({
+      repo: Schema.optional(Schema.String)
+    })
+  )
 })
-const PackageExportsJson = Schema.fromJsonString(PackageExportsSchema)
+const PackageMetadataJson = Schema.fromJsonString(PackageMetadataSchema)
 const PrettyJson = Schema.fromJsonString(Schema.Unknown, { space: 2 })
 
 const OXLINT_TEMPLATE = `import preset from "@jpowersdev/effect-library-kit/oxlint"
@@ -74,6 +94,47 @@ const TSCONFIG_BUILD_TEMPLATE = `{
 }
 `
 
+const parseGitHubRepo = (repository: typeof PackageMetadataSchema.Type["repository"]): string | undefined => {
+  const raw = typeof repository === "string" ? repository : repository?.url
+  if (raw === undefined) return undefined
+  return Str.match(/github\.com[:/]([^/]+\/[^/]+?)(?:\.git)?$/)(raw).pipe(
+    Option.flatMap((match) => Option.fromNullishOr(match[1])),
+    Option.getOrUndefined
+  )
+}
+
+const renderChangesetConfig = Effect.fnUntraced(function*(cwd: string) {
+  const fs = yield* FileSystem.FileSystem
+  const path = yield* Path.Path
+  const pkgPath = path.join(cwd, "package.json")
+  let repo: string | undefined
+  if (yield* fs.exists(pkgPath)) {
+    const raw = yield* fs.readFileString(pkgPath)
+    const pkg = yield* Schema.decodeEffect(PackageMetadataJson)(raw)
+    repo = pkg["effect-library-kit"]?.repo ?? parseGitHubRepo(pkg.repository)
+  }
+  const config: Record<string, unknown> = {
+    $schema: "https://unpkg.com/@changesets/config@4.0.1/schema.json",
+    baseBranch: "main",
+    access: "public",
+    format: "auto",
+    changelog: repo === undefined
+      ? "@changesets/cli/changelog"
+      : ["@changesets/changelog-github", { repo }],
+    commit: false,
+    ignore: [],
+    fixed: [],
+    linked: [],
+    updateInternalDependencies: "patch",
+    privatePackages: {
+      version: false,
+      tag: false
+    }
+  }
+  const encoded = yield* Schema.encodeEffect(PrettyJson)(config)
+  return `${encoded}\n`
+})
+
 const collectExportStrings = (value: unknown, out: Array<string>): void => {
   if (typeof value === "string") {
     out.push(value)
@@ -92,7 +153,7 @@ const deriveJsdocsInclude = Effect.fnUntraced(function*(cwd: string) {
   if (!(yield* fs.exists(pkgPath))) return fallback
 
   const raw = yield* fs.readFileString(pkgPath)
-  const pkg = yield* Schema.decodeEffect(PackageExportsJson)(raw)
+  const pkg = yield* Schema.decodeEffect(PackageMetadataJson)(raw)
   const exportsMap = pkg.exports
   if (exportsMap === undefined) return fallback
 
@@ -191,6 +252,11 @@ export const scaffold = Effect.fnUntraced(function*(options: {
         if (yield* ensureDataIgnored(options.cwd)) {
           written.push(".gitignore")
         }
+        break
+      }
+      case "changesets": {
+        const rendered = yield* renderChangesetConfig(options.cwd)
+        files.push([path.join(".changeset", "config.json"), rendered])
         break
       }
       case "release-workflow": {

@@ -9,10 +9,10 @@ import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as Str from "effect/String"
 
-export const ManagedPiece = Schema.Literals(["skills", "agents", "changesets"])
+export const ManagedPiece = Schema.Literals(["skills", "agents"])
 export type ManagedPiece = typeof ManagedPiece.Type
 
-export const ALL_MANAGED_PIECES: ReadonlyArray<ManagedPiece> = ["skills", "agents", "changesets"]
+export const ALL_MANAGED_PIECES: ReadonlyArray<ManagedPiece> = ["skills", "agents"]
 export const DEFAULT_MANAGED_PIECES: ReadonlyArray<ManagedPiece> = ["skills", "agents"]
 
 const JsdocsConfigSchema = Schema.Struct({
@@ -33,12 +33,6 @@ const KitConfigSchema = Schema.Struct({
 
 const TargetPackageJsonSchema = Schema.Struct({
   name: Schema.optional(Schema.String),
-  repository: Schema.optional(
-    Schema.Union([
-      Schema.String,
-      Schema.Struct({ url: Schema.optional(Schema.String) })
-    ])
-  ),
   "effect-library-kit": Schema.optional(KitConfigSchema)
 })
 
@@ -61,15 +55,6 @@ export const resolveKitRoot = Effect.fnUntraced(function*() {
   const here = yield* path.fromFileUrl(new URL(import.meta.url))
   return path.resolve(path.dirname(here), "..")
 })
-
-const parseGitHubRepo = (repository: typeof TargetPackageJsonSchema.Type["repository"]): string | undefined => {
-  const raw = typeof repository === "string" ? repository : repository?.url
-  if (raw === undefined) return undefined
-  return Str.match(/github\.com[:/]([^/]+\/[^/]+?)(?:\.git)?$/)(raw).pipe(
-    Option.flatMap((match) => Option.fromNullishOr(match[1])),
-    Option.getOrUndefined
-  )
-}
 
 const formatNote = (value: string | undefined): string => {
   if (value === undefined) return ""
@@ -108,29 +93,6 @@ const renderAgentsMd = (existing: string | undefined, block: string, header: str
   const trimmed = Str.trimEnd(existing)
   return trimmed === "" ? `${wrapped}\n` : `${trimmed}\n\n${wrapped}\n`
 }
-
-const renderChangesetConfig = Effect.fnUntraced(function*(repo: string | undefined) {
-  const config: Record<string, unknown> = {
-    $schema: "https://unpkg.com/@changesets/config@4.0.1/schema.json",
-    baseBranch: "main",
-    access: "public",
-    format: "auto",
-    changelog: repo === undefined
-      ? "@changesets/cli/changelog"
-      : ["@changesets/changelog-github", { repo }],
-    commit: false,
-    ignore: [],
-    fixed: [],
-    linked: [],
-    updateInternalDependencies: "patch",
-    privatePackages: {
-      version: false,
-      tag: false
-    }
-  }
-  const encoded = yield* Schema.encodeEffect(PrettyJson)(config)
-  return `${encoded}\n`
-})
 
 const listFiles = (
   fs: FileSystem.FileSystem,
@@ -341,12 +303,6 @@ export const sync = Effect.fnUntraced(function*(options: {
     const blockTemplate = yield* fs.readFileString(path.join(kitRoot, "templates", "AGENTS.md"))
     const agentsBlock = renderTemplate(blockTemplate, vars)
     desired.set("AGENTS.md", renderAgentsMd(existingAgents, agentsBlock, header))
-  }
-
-  if (Arr.contains(managed, "changesets")) {
-    const repo = kitCfg?.repo ?? parseGitHubRepo(pkg?.repository)
-    const rendered = yield* renderChangesetConfig(repo)
-    desired.set(path.join(".changeset", "config.json"), rendered)
   }
 
   const changed: Array<string> = []

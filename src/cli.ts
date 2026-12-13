@@ -59,7 +59,7 @@ const syncCommand = Command.make(
         yield* Console.log("elk: up to date")
       }
     })
-).pipe(Command.withDescription("Sync managed skills, AGENTS.md block, and changesets config"))
+).pipe(Command.withDescription("Sync managed skills and AGENTS.md block"))
 
 const addCommand = Command.make(
   "add",
@@ -141,12 +141,6 @@ const initCommand = Command.make(
                 value: "agents" as const,
                 description: "Manage conventions block in AGENTS.md",
                 selected: true
-              },
-              {
-                title: "changesets",
-                value: "changesets" as const,
-                description: "Manage .changeset/config.json",
-                selected: true
               }
             ]
           })
@@ -177,6 +171,12 @@ const initCommand = Command.make(
                 selected: true
               },
               { title: "jsdocs", value: "jsdocs" as const, description: "jsdocs.config.json", selected: true },
+              {
+                title: "changesets",
+                value: "changesets" as const,
+                description: ".changeset/config.json",
+                selected: true
+              },
               {
                 title: "release-workflow",
                 value: "release-workflow" as const,

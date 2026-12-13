@@ -26,9 +26,9 @@
 - **Circular dependency check** (`elk circular [dir]`): checks `src/**/*.ts` for runtime circular imports using the
   TypeScript AST (ignores `import type` / `export type`).
 - **New library** (`elk new <name> [--scope @org] [--no-git]`): creates a new Effect 4 library directory with
-  `package.json`, `src/`, `test/`, `git init`, starter configs, and synced skills/`AGENTS.md`/changesets.
+  `package.json`, `src/`, `test/`, `git init`, starter configs, and synced skills/`AGENTS.md`.
 - **Bootstrap & scaffold** (`elk init [--all] [--force]`, `elk add <pieces...> [--force]`): interactively pick or add
-  managed pieces (`skills`, `agents`, `changesets`) and starter configs (`oxlint`, `dprint`, `tsconfig`, `jsdocs`,
+  managed pieces (`skills`, `agents`) and starter configs (`oxlint`, `dprint`, `tsconfig`, `jsdocs`, `changesets`,
   `release-workflow`).
 - **Sync & drift check** (`elk sync [--check]`): syncs only the pieces listed in `package.json`'s
   `"effect-library-kit".manage` (default: `["skills", "agents"]`), removes stale generated skill files, and exits

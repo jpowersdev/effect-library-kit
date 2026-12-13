@@ -108,7 +108,7 @@ describe("elk pack-check", () => {
 })
 
 describe("elk init and add", () => {
-  it("adds individual scaffolded and managed pieces and tracks manage in package.json", () => {
+  it("adds individual scaffolded and managed pieces and leaves changesets repo-owned", () => {
     const dir = makeTempDir()
     try {
       fs.writeFileSync(
@@ -119,24 +119,31 @@ describe("elk init and add", () => {
         })
       )
 
-      const added = runCli(["add", "oxlint", "changesets"], dir)
+      const added = runCli(["add", "oxlint", "changesets", "skills"], dir)
       assert.equal(added.status, 0, added.stderr)
       assert.ok(fs.existsSync(path.join(dir, "oxlint.config.ts")), "scaffolds oxlint.config.ts")
-      assert.ok(fs.existsSync(path.join(dir, ".changeset/config.json")), "syncs .changeset/config.json")
+      assert.ok(fs.existsSync(path.join(dir, ".changeset/config.json")), "scaffolds .changeset/config.json")
 
       const csConfig = JSON.parse(fs.readFileSync(path.join(dir, ".changeset/config.json"), "utf8"))
       assert.deepEqual(csConfig.changelog, ["@changesets/changelog-github", { repo: "jpowersdev/demo-lib" }])
 
       const pkg = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"))
-      assert.ok(pkg["effect-library-kit"].manage.includes("changesets"))
+      assert.deepEqual(pkg["effect-library-kit"].manage, ["skills", "agents"])
 
+      // Hand-editing .changeset/config.json is allowed (not managed by sync --check)
+      fs.writeFileSync(path.join(dir, ".changeset/config.json"), "{\"ignore\":[\"site\"]}\n")
       assert.equal(runCli(["sync", "--check"], dir).status, 0)
 
-      // Hand-editing .changeset/config.json is caught by sync --check
-      fs.writeFileSync(path.join(dir, ".changeset/config.json"), "{}\n")
-      const drifted = runCli(["sync", "--check"], dir)
-      assert.notEqual(drifted.status, 0)
-      assert.match(drifted.stderr, /\.changeset\/config\.json/)
+      // Re-running `elk add changesets` without --force preserves local customizations
+      const skipped = runCli(["add", "changesets"], dir)
+      assert.equal(skipped.status, 0, skipped.stderr)
+      assert.equal(fs.readFileSync(path.join(dir, ".changeset/config.json"), "utf8"), "{\"ignore\":[\"site\"]}\n")
+
+      // `--force` overwrites .changeset/config.json
+      const forced = runCli(["add", "changesets", "--force"], dir)
+      assert.equal(forced.status, 0, forced.stderr)
+      const reset = JSON.parse(fs.readFileSync(path.join(dir, ".changeset/config.json"), "utf8"))
+      assert.deepEqual(reset.changelog, ["@changesets/changelog-github", { repo: "jpowersdev/demo-lib" }])
     } finally {
       fs.rmSync(dir, { recursive: true, force: true })
     }
@@ -262,7 +269,7 @@ describe("elk new", () => {
 
       const pkg = JSON.parse(fs.readFileSync(path.join(projectDir, "package.json"), "utf8"))
       assert.equal(pkg.name, "@jpowersdev/effect-sample")
-      assert.deepEqual(pkg["effect-library-kit"].manage, ["skills", "agents", "changesets"])
+      assert.deepEqual(pkg["effect-library-kit"].manage, ["skills", "agents"])
 
       const cs = JSON.parse(fs.readFileSync(path.join(projectDir, ".changeset/config.json"), "utf8"))
       assert.deepEqual(cs.changelog, ["@changesets/changelog-github", { repo: "jpowersdev/effect-sample" }])
